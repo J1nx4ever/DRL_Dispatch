@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+// 按照要求指定 package 为 DRL
+package DRL;
+
+// Java 编译选项
+option java_multiple_files = true;
+option java_package = "DRL.grpc";
+option java_outer_classname = "DispatchProto";
+
+// ==========================================
+// 特征提取：状态空间 (State/Observation)
+// ==========================================
+
+// 1. 全局状态
+message GlobalState {
+  double grade_gap = 1;               // 当前品位偏差 (目标品位 - 当前品位)
+  double crusher_ore_tons_norm = 2;   // 破碎站已收矿石总量 (建议归一化：当前量/班次目标量)
+  double progress = 3;                // 当前系统进度 (当前时间/班次总时间)
+}
+
+// 2. 卡车自身状态
+message EgoTruckState {
+  int32 current_location_id = 1;      // 当前所在卸载点ID (用于判断出发点，影响行驶时间)
+}
+
+// 3. 装载区状态 (针对单个装载点)
+message LoadSiteState {
+  int32 site_id = 1;                  // 装载点ID (0: High1, 1: High2, 2: Low, 3: Waste)
+  double travel_time = 2;             // 当前卡车到该装载点的预计行驶时间
+  int32 queue_size = 3;               // 当前正在排队的卡车数量
+  int32 incoming_trucks = 4;          // 正在前往该装载点的在途卡车数量 (防聚集)
+  double grade = 5;                   // 该装载点的矿石品位
+  bool busy = 6;                      // 铲车当前是否正在作业
+}
+
+// 4. 卸载区状态 (针对单个卸载点)
+message DumpSiteState {
+  int32 site_id = 1;                  // 卸载点ID (0: Crusher, 1: Dump)
+  int32 queue_size = 2;               // 当前正在排队的卡车数量
+  int32 empty_spot_count = 3;         // 当前空闲的卸载车位数量
+}
+
+// 5. 聚合的观测向量
+message Observation {
+  GlobalState global_state = 1;
+  EgoTruckState ego_truck = 2;
+  repeated LoadSiteState load_sites = 3;   // 必须包含4个装载点的状态
+  repeated DumpSiteState dump_sites = 4;   // 必须包含2个卸载点的状态
+}
+
+// ==========================================
+// 通信接口 (Request & Response)
+// ==========================================
+
+// AnyLogic 发送给 Python 的调度请求
+message DispatchRequest {
+  int32 truck_id = 1;                 // 请求调度的卡车ID (可选，用于调试和记录)
+  Observation obs = 2;                // 完整的环境状态
+}
+
+// Python (PPO算法) 返回给 AnyLogic 的决策动作
+message DispatchResponse {
+  int32 target_load_site_id = 1;      // 算法选择的下一个装载点ID (0, 1, 2, 3)
+}
+
+// ==========================================
+// 服务定义
+// ==========================================
+
+service DispatchService {
+  // 核心调度接口：AnyLogic 调用此方法，传入状态，获取动作
+  rpc GetNextDestination (DispatchRequest) returns (DispatchResponse);
+}
