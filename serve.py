@@ -1,5 +1,5 @@
-import threading
 import queue
+import threading
 import warnings
 from concurrent import futures
 
@@ -14,51 +14,73 @@ from stable_baselines3.common.monitor import Monitor
 import dispatch_pb2
 import dispatch_pb2_grpc
 
-# Ignore noisy deprecation warnings from third-party libraries.
+
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 
-# Shared queues for communication between gRPC requests and the RL loop.
+MODEL_NAME = "ppo_mine_dispatch_v6"
+TOTAL_TIMESTEPS = 200000
+
+# Reward design:
+# 1. Local reward: penalize ego truck last_cycle_waiting_time every step.
+# 2. Global reward: evaluate final grade gap when one shift ends.
+LOCAL_WAIT_PENALTY_WEIGHT = 1.0
+GLOBAL_REWARD_GOOD = 8.0
+GLOBAL_REWARD_OK = 3.0
+GLOBAL_PENALTY_BAD = -10.0
+GLOBAL_PENALTY_VERY_BAD = -20.0
+
+
 obs_queue = queue.Queue(maxsize=1)
 action_queue = queue.Queue(maxsize=1)
 
 
 class DispatchServicer(dispatch_pb2_grpc.DispatchServiceServicer):
     def GetNextDestination(self, request, context):
-        # Receive the latest observation from AnyLogic and pass it to Gym.
         obs_array = self._parse_observation(request.obs)
         obs_queue.put(obs_array)
 
-        # Block until PPO decides which load site to use next.
         action = action_queue.get()
         return dispatch_pb2.DispatchResponse(target_load_site_id=int(action))
 
     def _parse_observation(self, obs_msg):
-        """Flatten the protobuf observation into a 28-d numpy vector."""
-        features = []
+        """Flatten the protobuf observation into a 30-d numpy vector."""
+        features = [
+            obs_msg.global_state.grade_gap,
+            obs_msg.global_state.crusher_ore_tons_norm,
+            obs_msg.global_state.progress,
+            obs_msg.global_state.waiting_time,
+            obs_msg.ego_truck.current_location_id,
+            obs_msg.ego_truck.last_cycle_waiting_time,
+        ]
 
-        # Global state: [0, 1, 2]
-        features.append(obs_msg.global_state.grade_gap)
-        features.append(obs_msg.global_state.crusher_ore_tons_norm)
-        features.append(obs_msg.global_state.progress)
-
-        # Ego truck state: [3]
-        features.append(obs_msg.ego_truck.current_location_id)
-
-        # Four load sites: [4~23], each using five features.
         for site in obs_msg.load_sites:
-            features.append(site.travel_time)
-            features.append(site.queue_size)
-            features.append(site.incoming_trucks)
-            features.append(site.grade)
-            features.append(float(site.busy))
+            features.extend([
+                site.travel_time,
+                site.queue_size,
+                site.incoming_trucks,
+                site.grade,
+                float(site.busy),
+            ])
 
-        # Two dump sites: [24~27]+
         for dump in obs_msg.dump_sites:
-            features.append(dump.queue_size)
-            features.append(dump.empty_spot_count)
+            features.extend([
+                dump.queue_size,
+                dump.empty_spot_count,
+            ])
 
         return np.array(features, dtype=np.float32)
+
+
+def compute_global_grade_reward(abs_grade_gap: float) -> float:
+    """Grade gap thresholds are interpreted as percentages in decimal form."""
+    if 0.01 <= abs_grade_gap <= 0.02:
+        return GLOBAL_REWARD_GOOD
+    if abs_grade_gap < 0.01:
+        return GLOBAL_REWARD_OK
+    if abs_grade_gap > 0.05:
+        return GLOBAL_PENALTY_VERY_BAD
+    return GLOBAL_PENALTY_BAD
 
 
 class AnyLogicEnv(gym.Env):
@@ -68,61 +90,95 @@ class AnyLogicEnv(gym.Env):
         self.observation_space = spaces.Box(
             low=-np.inf,
             high=np.inf,
-            shape=(28,),
+            shape=(30,),
             dtype=np.float32,
         )
         self.current_obs = None
+        self.pending_reset_obs = None
+        self.shift_rewards = []
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
-        print("\n等待 AnyLogic 发送初始状态...")
-        self.current_obs = obs_queue.get()
-        print("已收到初始状态，开始训练/推理。")
+        self.shift_rewards = []
+
+        if self.pending_reset_obs is not None:
+            self.current_obs = self.pending_reset_obs
+            self.pending_reset_obs = None
+            print("[Env] Reset with cached first observation of the new shift.")
+        else:
+            print("[Env] Waiting for first observation from AnyLogic...")
+            self.current_obs = obs_queue.get()
+
+        print(
+            f"[Env] Initial obs | progress={float(self.current_obs[2]):.3f} | "
+            f"waiting_time={float(self.current_obs[3]):.2f} | "
+            f"last_cycle_waiting_time={float(self.current_obs[5]):.2f}"
+        )
         return self.current_obs, {}
 
     def step(self, action):
-        """Interact with AnyLogic once and compute the reward."""
-        # Penalty 1: discourage dispatching to crowded or distant load sites.
-        base_idx = 4 + action * 5
-        travel_time = self.current_obs[base_idx + 0]
-        queue_size = self.current_obs[base_idx + 1]
-        incoming = self.current_obs[base_idx + 2]
-        wait_penalty = -(queue_size * 5.0 + incoming * 3.0 + travel_time * 0.1)
+        prev_progress = float(self.current_obs[2])
 
-        # Send action to AnyLogic and wait for the next observation.
         action_queue.put(action)
         next_obs = obs_queue.get()
 
-        # Penalty 2: discourage large grade deviation after the action.
-        current_grade_gap = next_obs[0]
-        grade_penalty = -abs(current_grade_gap) * 100.0
+        grade_gap = float(next_obs[0])
+        production = float(next_obs[1])
+        progress = float(next_obs[2])
+        waiting_time = float(next_obs[3])
+        last_cycle_waiting_time = float(next_obs[5])
+        shift_finished = progress < prev_progress
 
-        reward = wait_penalty + grade_penalty
+        local_reward = -LOCAL_WAIT_PENALTY_WEIGHT * last_cycle_waiting_time
+        global_reward = 0.0
 
-        # End the episode when the shift progress reaches 100%.
-        progress = next_obs[2]
-        terminated = bool(progress >= 1.0)
-        truncated = False
+        if shift_finished:
+            global_reward = compute_global_grade_reward(abs(grade_gap))
 
+        reward = local_reward + global_reward
         self.current_obs = next_obs
+        self.shift_rewards.append(float(reward))
+
         info = {
-            "grade_gap": current_grade_gap,
-            "wait_penalty": float(wait_penalty),
-            "grade_penalty": float(grade_penalty),
+            "grade_gap": grade_gap,
+            "progress": progress,
+            "waiting_time": waiting_time,
+            "production": production,
+            "last_cycle_waiting_time": last_cycle_waiting_time,
+            "local_reward": float(local_reward),
+            "global_reward": float(global_reward),
             "total_reward": float(reward),
         }
+
+        if shift_finished:
+            info.update({
+                "shift_final_grade_gap": abs(grade_gap),
+                "shift_final_production": production,
+                "shift_total_reward": float(np.sum(self.shift_rewards)),
+            })
+            self.pending_reset_obs = next_obs
+            self.shift_rewards = []
+
+        terminated = shift_finished
+        truncated = False
         return next_obs, reward, terminated, truncated, info
 
 
 class StepPrintCallback(BaseCallback):
-    def __init__(self, print_freq=1000, verbose=0):
+    def __init__(self, print_freq=100, verbose=0):
         super().__init__(verbose)
         self.print_freq = print_freq
 
     def _on_step(self) -> bool:
-        if self.num_timesteps % self.print_freq == 0:
-            ep_rew_mean = self.model.ep_info_buffer[-1]["r"] if self.model.ep_info_buffer else 0
-            print(f"步数: {self.num_timesteps} | 最近一回合奖励: {ep_rew_mean:.2f}")
+        if self.num_timesteps % self.print_freq == 0 and "infos" in self.locals and self.locals["infos"]:
+            info = self.locals["infos"][0]
+            print(
+                f"Step: {self.num_timesteps} | total_reward={info.get('total_reward', 0.0):.2f} | "
+                f"local_reward={info.get('local_reward', 0.0):.2f} | "
+                f"global_reward={info.get('global_reward', 0.0):.2f} | "
+                f"last_cycle_wait={info.get('last_cycle_waiting_time', 0.0):.2f} | "
+                f"grade_gap={info.get('grade_gap', 0.0):.4f}"
+            )
         return True
 
 
@@ -135,18 +191,22 @@ class RewardTensorboardCallback(BaseCallback):
             return True
 
         for info in self.locals["infos"]:
-            if "grade_gap" in info:
-                self.logger.record("custom_metrics/grade_gap_abs", abs(info["grade_gap"]))
-            if "wait_penalty" in info:
-                self.logger.record("reward/wait_penalty", info["wait_penalty"])
-            if "grade_penalty" in info:
-                self.logger.record("reward/grade_penalty", info["grade_penalty"])
-            if "total_reward" in info:
-                self.logger.record("reward/step_total", info["total_reward"])
-            if "episode" in info:
-                episode_info = info["episode"]
-                self.logger.record("episode/reward", episode_info["r"])
-                self.logger.record("episode/length", episode_info["l"])
+            scalar_names = {
+                "custom_metrics/grade_gap": "grade_gap",
+                "custom_metrics/progress": "progress",
+                "waiting/total_time": "waiting_time",
+                "waiting/last_cycle_time": "last_cycle_waiting_time",
+                "production/crusher_ore_tons_norm": "production",
+                "reward/local_reward": "local_reward",
+                "reward/global_reward": "global_reward",
+                "reward/step_total": "total_reward",
+                "shift/final_grade_gap": "shift_final_grade_gap",
+                "shift/final_production": "shift_final_production",
+                "shift/total_reward": "shift_total_reward",
+            }
+            for tag, key in scalar_names.items():
+                if key in info:
+                    self.logger.record(tag, info[key])
         return True
 
 
@@ -155,17 +215,18 @@ def serve_grpc():
     dispatch_pb2_grpc.add_DispatchServiceServicer_to_server(DispatchServicer(), server)
     server.add_insecure_port("[::]:50051")
     server.start()
-    print("gRPC 服务已启动，监听端口 50051...")
+    print("gRPC training server started on port 50051.")
     server.wait_for_termination()
 
 
 if __name__ == "__main__":
+    print("[Reward] Local reward punishes truck last_cycle_waiting_time.")
+    print("[Reward] Global reward evaluates final grade gap at shift end.")
+
     grpc_thread = threading.Thread(target=serve_grpc, daemon=True)
     grpc_thread.start()
 
-    raw_env = AnyLogicEnv()
-    env = Monitor(raw_env)
-
+    env = Monitor(AnyLogicEnv())
     model = PPO(
         "MlpPolicy",
         env,
@@ -173,18 +234,19 @@ if __name__ == "__main__":
         tensorboard_log="./ppo_mine_tensorboard/",
         device="cpu",
     )
+
     callback = CallbackList([
-        StepPrintCallback(print_freq=1000),
+        StepPrintCallback(print_freq=100),
         RewardTensorboardCallback(),
     ])
 
-    print("准备开始训练，请启动 AnyLogic 仿真并持续发送状态。")
+    print("Ready to train. Start the AnyLogic simulation.")
     model.learn(
-        total_timesteps=100000,
+        total_timesteps=TOTAL_TIMESTEPS,
         callback=callback,
         tb_log_name="dispatch_run",
     )
 
-    model.save("ppo_mine_dispatch_v2")
+    model.save(MODEL_NAME)
     env.close()
-    print("训练完成，模型已保存。")
+    print(f"Training finished. Model saved as {MODEL_NAME}.")
