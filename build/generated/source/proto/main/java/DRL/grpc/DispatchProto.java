@@ -59,26 +59,26 @@ public final class DispatchProto {
       descriptor;
   static {
     java.lang.String[] descriptorData = {
-      "\n\016dispatch.proto\022\003DRL\"Q\n\013GlobalState\022\021\n\t" +
+      "\n\016dispatch.proto\022\003DRL\"g\n\013GlobalState\022\021\n\t" +
       "grade_gap\030\001 \001(\001\022\035\n\025crusher_ore_tons_norm" +
-      "\030\002 \001(\001\022\020\n\010progress\030\003 \001(\001\",\n\rEgoTruckStat" +
-      "e\022\033\n\023current_location_id\030\001 \001(\005\"\177\n\rLoadSi" +
-      "teState\022\017\n\007site_id\030\001 \001(\005\022\023\n\013travel_time\030" +
-      "\002 \001(\001\022\022\n\nqueue_size\030\003 \001(\005\022\027\n\017incoming_tr" +
-      "ucks\030\004 \001(\005\022\r\n\005grade\030\005 \001(\001\022\014\n\004busy\030\006 \001(\010\"" +
-      "N\n\rDumpSiteState\022\017\n\007site_id\030\001 \001(\005\022\022\n\nque" +
-      "ue_size\030\002 \001(\005\022\030\n\020empty_spot_count\030\003 \001(\005\"" +
-      "\254\001\n\013Observation\022&\n\014global_state\030\001 \001(\0132\020." +
-      "DRL.GlobalState\022%\n\tego_truck\030\002 \001(\0132\022.DRL" +
-      ".EgoTruckState\022&\n\nload_sites\030\003 \003(\0132\022.DRL" +
-      ".LoadSiteState\022&\n\ndump_sites\030\004 \003(\0132\022.DRL" +
-      ".DumpSiteState\"B\n\017DispatchRequest\022\020\n\010tru" +
-      "ck_id\030\001 \001(\005\022\035\n\003obs\030\002 \001(\0132\020.DRL.Observati" +
-      "on\"/\n\020DispatchResponse\022\033\n\023target_load_si" +
-      "te_id\030\001 \001(\0052T\n\017DispatchService\022A\n\022GetNex" +
-      "tDestination\022\024.DRL.DispatchRequest\032\025.DRL" +
-      ".DispatchResponseB\033\n\010DRL.grpcB\rDispatchP" +
-      "rotoP\001b\006proto3"
+      "\030\002 \001(\001\022\020\n\010progress\030\003 \001(\001\022\024\n\014waiting_time" +
+      "\030\004 \001(\001\",\n\rEgoTruckState\022\033\n\023current_locat" +
+      "ion_id\030\001 \001(\005\"\177\n\rLoadSiteState\022\017\n\007site_id" +
+      "\030\001 \001(\005\022\023\n\013travel_time\030\002 \001(\001\022\022\n\nqueue_siz" +
+      "e\030\003 \001(\005\022\027\n\017incoming_trucks\030\004 \001(\005\022\r\n\005grad" +
+      "e\030\005 \001(\001\022\014\n\004busy\030\006 \001(\010\"N\n\rDumpSiteState\022\017" +
+      "\n\007site_id\030\001 \001(\005\022\022\n\nqueue_size\030\002 \001(\005\022\030\n\020e" +
+      "mpty_spot_count\030\003 \001(\005\"\254\001\n\013Observation\022&\n" +
+      "\014global_state\030\001 \001(\0132\020.DRL.GlobalState\022%\n" +
+      "\tego_truck\030\002 \001(\0132\022.DRL.EgoTruckState\022&\n\n" +
+      "load_sites\030\003 \003(\0132\022.DRL.LoadSiteState\022&\n\n" +
+      "dump_sites\030\004 \003(\0132\022.DRL.DumpSiteState\"B\n\017" +
+      "DispatchRequest\022\020\n\010truck_id\030\001 \001(\005\022\035\n\003obs" +
+      "\030\002 \001(\0132\020.DRL.Observation\"/\n\020DispatchResp" +
+      "onse\022\033\n\023target_load_site_id\030\001 \001(\0052T\n\017Dis" +
+      "patchService\022A\n\022GetNextDestination\022\024.DRL" +
+      ".DispatchRequest\032\025.DRL.DispatchResponseB" +
+      "\033\n\010DRL.grpcB\rDispatchProtoP\001b\006proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,
@@ -89,7 +89,7 @@ public final class DispatchProto {
     internal_static_DRL_GlobalState_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessageV3.FieldAccessorTable(
         internal_static_DRL_GlobalState_descriptor,
-        new java.lang.String[] { "GradeGap", "CrusherOreTonsNorm", "Progress", });
+        new java.lang.String[] { "GradeGap", "CrusherOreTonsNorm", "Progress", "WaitingTime", });
     internal_static_DRL_EgoTruckState_descriptor =
       getDescriptor().getMessageTypes().get(1);
     internal_static_DRL_EgoTruckState_fieldAccessorTable = new

@@ -37,4 +37,10 @@ public interface GlobalStateOrBuilder extends
    * @return The progress.
    */
   double getProgress();
+
+  /**
+   * <code>double waiting_time = 4;</code>
+   * @return The waitingTime.
+   */
+  double getWaitingTime();
 }

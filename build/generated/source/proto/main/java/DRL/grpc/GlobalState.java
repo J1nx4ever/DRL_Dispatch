@@ -88,6 +88,17 @@ private static final long serialVersionUID = 0L;
     return progress_;
   }
 
+  public static final int WAITING_TIME_FIELD_NUMBER = 4;
+  private double waitingTime_ = 0D;
+  /**
+   * <code>double waiting_time = 4;</code>
+   * @return The waitingTime.
+   */
+  @java.lang.Override
+  public double getWaitingTime() {
+    return waitingTime_;
+  }
+
   private byte memoizedIsInitialized = -1;
   @java.lang.Override
   public final boolean isInitialized() {
@@ -111,6 +122,9 @@ private static final long serialVersionUID = 0L;
     if (java.lang.Double.doubleToRawLongBits(progress_) != 0) {
       output.writeDouble(3, progress_);
     }
+    if (java.lang.Double.doubleToRawLongBits(waitingTime_) != 0) {
+      output.writeDouble(4, waitingTime_);
+    }
     getUnknownFields().writeTo(output);
   }
 
@@ -131,6 +145,10 @@ private static final long serialVersionUID = 0L;
     if (java.lang.Double.doubleToRawLongBits(progress_) != 0) {
       size += com.google.protobuf.CodedOutputStream
         .computeDoubleSize(3, progress_);
+    }
+    if (java.lang.Double.doubleToRawLongBits(waitingTime_) != 0) {
+      size += com.google.protobuf.CodedOutputStream
+        .computeDoubleSize(4, waitingTime_);
     }
     size += getUnknownFields().getSerializedSize();
     memoizedSize = size;
@@ -156,6 +174,9 @@ private static final long serialVersionUID = 0L;
     if (java.lang.Double.doubleToLongBits(getProgress())
         != java.lang.Double.doubleToLongBits(
             other.getProgress())) return false;
+    if (java.lang.Double.doubleToLongBits(getWaitingTime())
+        != java.lang.Double.doubleToLongBits(
+            other.getWaitingTime())) return false;
     if (!getUnknownFields().equals(other.getUnknownFields())) return false;
     return true;
   }
@@ -176,6 +197,9 @@ private static final long serialVersionUID = 0L;
     hash = (37 * hash) + PROGRESS_FIELD_NUMBER;
     hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
         java.lang.Double.doubleToLongBits(getProgress()));
+    hash = (37 * hash) + WAITING_TIME_FIELD_NUMBER;
+    hash = (53 * hash) + com.google.protobuf.Internal.hashLong(
+        java.lang.Double.doubleToLongBits(getWaitingTime()));
     hash = (29 * hash) + getUnknownFields().hashCode();
     memoizedHashCode = hash;
     return hash;
@@ -314,6 +338,7 @@ private static final long serialVersionUID = 0L;
       gradeGap_ = 0D;
       crusherOreTonsNorm_ = 0D;
       progress_ = 0D;
+      waitingTime_ = 0D;
       return this;
     }
 
@@ -355,6 +380,9 @@ private static final long serialVersionUID = 0L;
       }
       if (((from_bitField0_ & 0x00000004) != 0)) {
         result.progress_ = progress_;
+      }
+      if (((from_bitField0_ & 0x00000008) != 0)) {
+        result.waitingTime_ = waitingTime_;
       }
     }
 
@@ -411,6 +439,9 @@ private static final long serialVersionUID = 0L;
       if (other.getProgress() != 0D) {
         setProgress(other.getProgress());
       }
+      if (other.getWaitingTime() != 0D) {
+        setWaitingTime(other.getWaitingTime());
+      }
       this.mergeUnknownFields(other.getUnknownFields());
       onChanged();
       return this;
@@ -452,6 +483,11 @@ private static final long serialVersionUID = 0L;
               bitField0_ |= 0x00000004;
               break;
             } // case 25
+            case 33: {
+              waitingTime_ = input.readDouble();
+              bitField0_ |= 0x00000008;
+              break;
+            } // case 33
             default: {
               if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                 done = true; // was an endgroup tag
@@ -597,6 +633,38 @@ private static final long serialVersionUID = 0L;
     public Builder clearProgress() {
       bitField0_ = (bitField0_ & ~0x00000004);
       progress_ = 0D;
+      onChanged();
+      return this;
+    }
+
+    private double waitingTime_ ;
+    /**
+     * <code>double waiting_time = 4;</code>
+     * @return The waitingTime.
+     */
+    @java.lang.Override
+    public double getWaitingTime() {
+      return waitingTime_;
+    }
+    /**
+     * <code>double waiting_time = 4;</code>
+     * @param value The waitingTime to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaitingTime(double value) {
+
+      waitingTime_ = value;
+      bitField0_ |= 0x00000008;
+      onChanged();
+      return this;
+    }
+    /**
+     * <code>double waiting_time = 4;</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWaitingTime() {
+      bitField0_ = (bitField0_ & ~0x00000008);
+      waitingTime_ = 0D;
       onChanged();
       return this;
     }

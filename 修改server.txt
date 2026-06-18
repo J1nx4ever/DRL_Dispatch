@@ -1,0 +1,191 @@
+请修改当前 serve.py 中 AnyLogicEnv 与 gRPC 交互训练循环，目标是让 PPO 的 step、episode、reward 和 reset 逻辑更加严谨，避免班次切换时奖励错位。
+
+背景：
+当前代码中，一个 env.step(action) 对应 AnyLogic 中一次卡车调度请求；一个 episode 对应一个 shift；目前通过 progress < prev_progress 判断 shift 结束。当前存在的问题是：当班次切换时，waiting_time、production、grade_gap 可能已经被 AnyLogic 重置，导致 Python 端用“新班次初始状态”计算“上一班次最终奖励”，并且 waiting_time 重置会产生虚假的巨大正奖励。
+
+请按以下要求修改：
+
+1. gRPC 服务端强制串行处理
+目前 server 使用 ThreadPoolExecutor(max_workers=10)，可能导致多个卡车请求并发时 obs/action 错配。请改为 max_workers=1，保证训练阶段请求严格串行。
+
+修改：
+server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
+
+2. 修改 step() 中的班次结束逻辑
+保留 progress < prev_progress 作为临时 shift_finished 判断，但修正 reward 计算。
+
+当前逻辑：
+prev_progress = current_obs_raw[2]
+prev_waiting_time = current_obs_raw[3]
+action_queue.put(action)
+next_obs_norm, next_obs_raw = obs_queue.get()
+progress = next_obs_raw[2]
+waiting_time = next_obs_raw[3]
+shift_finished = progress < prev_progress
+delta_wait_time = waiting_time - prev_waiting_time
+local_reward = -LOCAL_WAIT_WEIGHT * delta_wait_time
+
+请改成：
+- 如果 shift_finished == False：
+    delta_wait_time = max(0.0, waiting_time - prev_waiting_time)
+    local_reward = -LOCAL_WAIT_WEIGHT * delta_wait_time
+- 如果 shift_finished == True：
+    delta_wait_time = 0.0
+    local_reward = 0.0
+这样避免班次重置导致 waiting_time 从大值变为 0，从而产生虚假正奖励。
+
+3. 班次结束时的全局奖励计算
+当前代码使用 next_obs_raw 的 grade_gap 和 production 计算 global_reward。
+请增加注释明确说明：当前版本假设 AnyLogic 在 progress 回绕时发送的 next_obs_raw 包含“上一班次最终 grade_gap 与 production”。如果 AnyLogic 实际发送的是“新班次初始值”，则必须在 AnyLogic 侧增加 final_grade_gap 和 final_production 字段。
+
+在代码里加入 TODO 注释：
+# TODO: This assumes next_obs_raw at shift rollover still contains the final metrics of the previous shift.
+# If AnyLogic resets production/grade_gap before sending this observation, add explicit final_grade_gap/final_production fields in proto.
+
+4. pending_reset_obs 逻辑保留，但增加明确注释
+当前：
+self.pending_reset_obs = (next_obs_norm, next_obs_raw)
+
+请保留，但增加注释：
+# Cache the first observation of the next shift only if this observation is already after rollover.
+# If AnyLogic sends a terminal observation before reset, this should be replaced by waiting for a fresh obs in reset().
+
+5. 增加 PPO 参数显式设置
+当前 PPO 没有显式设置 n_steps、batch_size、n_epochs。
+请改为显式写出：
+
+model = PPO(
+    "MlpPolicy",
+    env,
+    n_steps=1024,
+    batch_size=64,
+    n_epochs=10,
+    gamma=0.99,
+    gae_lambda=0.95,
+    learning_rate=3e-4,
+    ent_coef=0.01,
+    verbose=1,
+    tensorboard_log="./ppo_mine_tensorboard/",
+    device="cpu",
+)
+
+6. 增加日志输出，显示 rollout/update 关系
+在 main 中 PPO 初始化前后增加 print：
+print("[Train] One env.step equals one truck dispatch decision.")
+print("[Train] One episode equals one shift.")
+print("[Train] PPO will update policy after collecting n_steps=1024 dispatch decisions.")
+
+7. 修改 AnyLogicEnv.step() 的核心代码结构
+请把 step() 改成如下结构：
+
+def step(self, action):
+    prev_progress = float(self.current_obs_raw[2])
+    prev_waiting_time = float(self.current_obs_raw[3])
+
+    action_queue.put(action)
+    next_obs_norm, next_obs_raw = obs_queue.get()
+
+    grade_gap = float(next_obs_raw[0])
+    production = float(next_obs_raw[1])
+    progress = float(next_obs_raw[2])
+    waiting_time = float(next_obs_raw[3])
+
+    shift_finished = progress < prev_progress
+
+    if shift_finished:
+        delta_wait_time = 0.0
+        local_reward = 0.0
+    else:
+        delta_wait_time = max(0.0, waiting_time - prev_waiting_time)
+        local_reward = -LOCAL_WAIT_WEIGHT * delta_wait_time
+
+    grade_reward = 0.0
+    production_reward = 0.0
+    global_reward = 0.0
+
+    if shift_finished:
+        # TODO: This assumes next_obs_raw at shift rollover still contains
+        # the final metrics of the previous shift.
+        # If AnyLogic resets production/grade_gap before sending this observation,
+        # add explicit final_grade_gap/final_production fields in proto.
+        grade_reward = compute_grade_reward(abs(grade_gap))
+        production_reward = compute_production_reward(production)
+        global_reward = grade_reward + production_reward
+
+    reward = local_reward + global_reward
+
+    self.current_obs_norm = next_obs_norm
+    self.current_obs_raw = next_obs_raw
+    self.shift_rewards.append(float(reward))
+
+    info = {
+        "grade_gap": grade_gap,
+        "progress": progress,
+        "waiting_time": waiting_time,
+        "production": production,
+        "delta_wait_time": delta_wait_time,
+        "local_reward": float(local_reward),
+        "grade_reward": float(grade_reward),
+        "production_reward": float(production_reward),
+        "global_reward": float(global_reward),
+        "total_reward": float(reward),
+        "shift_finished": shift_finished,
+    }
+
+    if shift_finished:
+        info.update({
+            "shift_final_grade_gap": abs(grade_gap),
+            "shift_final_production": production,
+            "shift_total_reward": float(np.sum(self.shift_rewards)),
+        })
+
+        # Cache the first observation of the next shift only if this observation is already after rollover.
+        # If AnyLogic sends a terminal observation before reset, this should be replaced by waiting for a fresh obs in reset().
+        self.pending_reset_obs = (next_obs_norm, next_obs_raw)
+        self.shift_rewards = []
+
+    terminated = shift_finished
+    truncated = False
+    return next_obs_norm, reward, terminated, truncated, info
+
+8. 不要改动 observation 维度
+当前 observation_space shape=(29,) 不要改。
+当前 _parse_observation() 的 29 维归一化逻辑不要改。
+当前 action_space = spaces.Discrete(4) 不要改，因为当前版本只训练选择装载点。
+
+9. 修改完成后，请检查：
+- 代码能正常运行；
+- 没有语法错误；
+- reset()、step()、gRPC 服务都能正常闭环；
+- callback 中原有 info key 不要破坏；
+- TensorBoard 仍能记录 local_reward、global_reward、grade_reward、production_reward、delta_wait_time。
+
+最终输出修改后的完整 serve.py。
+
+
+
+将奖励函数单独写一个函数，我做实验的时候好分别调用
+第一种设计只用最终奖励 Terminal Only；reward = 
+班次结束时：
+    品位奖励 + 产量奖励
+班次中间：
+    reward = 0
+第二种设计动作拥堵奖励 Action-Cost
+reward =
+- 1.0 × selected_queue_size
+- 0.6 × selected_incoming_trucks
+ 
+- 0.5 × selected_busy
++ terminal_reward
+第三种设计
+动作拥堵 + 品位方向奖励
+reward =
+R_action
+
++ R_grade_direction
++ terminal_reward
+其中：如果 grade_gap > 0：
+    当前累计品位偏低，选择高于目标品位的铲加分；
+
+如果 grade_gap < 0：
+    当前累计品位偏高，选择低于目标品位的铲加分。

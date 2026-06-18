@@ -17,6 +17,7 @@ message GlobalState {
   double grade_gap = 1;               // 当前品位偏差 (目标品位 - 当前品位)
   double crusher_ore_tons_norm = 2;   // 破碎站已收矿石总量 (建议归一化：当前量/班次目标量)
   double progress = 3;                // 当前系统进度 (当前时间/班次总时间)
+  double waiting_time = 4;
 }
 
 // 2. 卡车自身状态

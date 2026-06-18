@@ -14,7 +14,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0e\x64ispatch.proto\x12\x03\x44RL\"Q\n\x0bGlobalState\x12\x11\n\tgrade_gap\x18\x01 \x01(\x01\x12\x1d\n\x15\x63rusher_ore_tons_norm\x18\x02 \x01(\x01\x12\x10\n\x08progress\x18\x03 \x01(\x01\",\n\rEgoTruckState\x12\x1b\n\x13\x63urrent_location_id\x18\x01 \x01(\x05\"\x7f\n\rLoadSiteState\x12\x0f\n\x07site_id\x18\x01 \x01(\x05\x12\x13\n\x0btravel_time\x18\x02 \x01(\x01\x12\x12\n\nqueue_size\x18\x03 \x01(\x05\x12\x17\n\x0fincoming_trucks\x18\x04 \x01(\x05\x12\r\n\x05grade\x18\x05 \x01(\x01\x12\x0c\n\x04\x62usy\x18\x06 \x01(\x08\"N\n\rDumpSiteState\x12\x0f\n\x07site_id\x18\x01 \x01(\x05\x12\x12\n\nqueue_size\x18\x02 \x01(\x05\x12\x18\n\x10\x65mpty_spot_count\x18\x03 \x01(\x05\"\xac\x01\n\x0bObservation\x12&\n\x0cglobal_state\x18\x01 \x01(\x0b\x32\x10.DRL.GlobalState\x12%\n\tego_truck\x18\x02 \x01(\x0b\x32\x12.DRL.EgoTruckState\x12&\n\nload_sites\x18\x03 \x03(\x0b\x32\x12.DRL.LoadSiteState\x12&\n\ndump_sites\x18\x04 \x03(\x0b\x32\x12.DRL.DumpSiteState\"B\n\x0f\x44ispatchRequest\x12\x10\n\x08truck_id\x18\x01 \x01(\x05\x12\x1d\n\x03obs\x18\x02 \x01(\x0b\x32\x10.DRL.Observation\"/\n\x10\x44ispatchResponse\x12\x1b\n\x13target_load_site_id\x18\x01 \x01(\x05\x32T\n\x0f\x44ispatchService\x12\x41\n\x12GetNextDestination\x12\x14.DRL.DispatchRequest\x1a\x15.DRL.DispatchResponseB\x1b\n\x08\x44RL.grpcB\rDispatchProtoP\x01\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0e\x64ispatch.proto\x12\x03\x44RL\"g\n\x0bGlobalState\x12\x11\n\tgrade_gap\x18\x01 \x01(\x01\x12\x1d\n\x15\x63rusher_ore_tons_norm\x18\x02 \x01(\x01\x12\x10\n\x08progress\x18\x03 \x01(\x01\x12\x14\n\x0cwaiting_time\x18\x04 \x01(\x01\",\n\rEgoTruckState\x12\x1b\n\x13\x63urrent_location_id\x18\x01 \x01(\x05\"\x7f\n\rLoadSiteState\x12\x0f\n\x07site_id\x18\x01 \x01(\x05\x12\x13\n\x0btravel_time\x18\x02 \x01(\x01\x12\x12\n\nqueue_size\x18\x03 \x01(\x05\x12\x17\n\x0fincoming_trucks\x18\x04 \x01(\x05\x12\r\n\x05grade\x18\x05 \x01(\x01\x12\x0c\n\x04\x62usy\x18\x06 \x01(\x08\"N\n\rDumpSiteState\x12\x0f\n\x07site_id\x18\x01 \x01(\x05\x12\x12\n\nqueue_size\x18\x02 \x01(\x05\x12\x18\n\x10\x65mpty_spot_count\x18\x03 \x01(\x05\"\xac\x01\n\x0bObservation\x12&\n\x0cglobal_state\x18\x01 \x01(\x0b\x32\x10.DRL.GlobalState\x12%\n\tego_truck\x18\x02 \x01(\x0b\x32\x12.DRL.EgoTruckState\x12&\n\nload_sites\x18\x03 \x03(\x0b\x32\x12.DRL.LoadSiteState\x12&\n\ndump_sites\x18\x04 \x03(\x0b\x32\x12.DRL.DumpSiteState\"B\n\x0f\x44ispatchRequest\x12\x10\n\x08truck_id\x18\x01 \x01(\x05\x12\x1d\n\x03obs\x18\x02 \x01(\x0b\x32\x10.DRL.Observation\"/\n\x10\x44ispatchResponse\x12\x1b\n\x13target_load_site_id\x18\x01 \x01(\x05\x32T\n\x0f\x44ispatchService\x12\x41\n\x12GetNextDestination\x12\x14.DRL.DispatchRequest\x1a\x15.DRL.DispatchResponseB\x1b\n\x08\x44RL.grpcB\rDispatchProtoP\x01\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -23,19 +23,19 @@ if _descriptor._USE_C_DESCRIPTORS == False:
   _globals['DESCRIPTOR']._options = None
   _globals['DESCRIPTOR']._serialized_options = b'\n\010DRL.grpcB\rDispatchProtoP\001'
   _globals['_GLOBALSTATE']._serialized_start=23
-  _globals['_GLOBALSTATE']._serialized_end=104
-  _globals['_EGOTRUCKSTATE']._serialized_start=106
-  _globals['_EGOTRUCKSTATE']._serialized_end=150
-  _globals['_LOADSITESTATE']._serialized_start=152
-  _globals['_LOADSITESTATE']._serialized_end=279
-  _globals['_DUMPSITESTATE']._serialized_start=281
-  _globals['_DUMPSITESTATE']._serialized_end=359
-  _globals['_OBSERVATION']._serialized_start=362
-  _globals['_OBSERVATION']._serialized_end=534
-  _globals['_DISPATCHREQUEST']._serialized_start=536
-  _globals['_DISPATCHREQUEST']._serialized_end=602
-  _globals['_DISPATCHRESPONSE']._serialized_start=604
-  _globals['_DISPATCHRESPONSE']._serialized_end=651
-  _globals['_DISPATCHSERVICE']._serialized_start=653
-  _globals['_DISPATCHSERVICE']._serialized_end=737
+  _globals['_GLOBALSTATE']._serialized_end=126
+  _globals['_EGOTRUCKSTATE']._serialized_start=128
+  _globals['_EGOTRUCKSTATE']._serialized_end=172
+  _globals['_LOADSITESTATE']._serialized_start=174
+  _globals['_LOADSITESTATE']._serialized_end=301
+  _globals['_DUMPSITESTATE']._serialized_start=303
+  _globals['_DUMPSITESTATE']._serialized_end=381
+  _globals['_OBSERVATION']._serialized_start=384
+  _globals['_OBSERVATION']._serialized_end=556
+  _globals['_DISPATCHREQUEST']._serialized_start=558
+  _globals['_DISPATCHREQUEST']._serialized_end=624
+  _globals['_DISPATCHRESPONSE']._serialized_start=626
+  _globals['_DISPATCHRESPONSE']._serialized_end=673
+  _globals['_DISPATCHSERVICE']._serialized_start=675
+  _globals['_DISPATCHSERVICE']._serialized_end=759
 # @@protoc_insertion_point(module_scope)

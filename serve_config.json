@@ -1,0 +1,57 @@
+{
+  "training": {
+    "model_name": "ppo_mine_dispatch_v12",
+    "total_timesteps": 200000,
+    "tensorboard_log": "./ppo_mine_tensorboard/",
+    "tb_log_name": "dispatch_run",
+    "device": "cpu"
+  },
+  "reward": {
+    "mode": "action_cost_grade_direction",
+    "action_queue_weight": 1.0,
+    "action_incoming_weight": 0.6,
+    "action_busy_weight": 0.5,
+    "target_grade": 0.25,
+    "grade_direction_reward": 2.0,
+    "grade_reward_1_to_2": 12.0,
+    "grade_reward_below_1": 6.0,
+    "grade_penalty_2_to_5": -8.0,
+    "grade_penalty_above_5": -20.0,
+    "production_target": 20000.0,
+    "production_reward_reached": 15.0,
+    "production_penalty_max": -15.0
+  },
+  "observation": {
+    "max_travel_time": 600.0,
+    "max_queue_size": 20.0,
+    "max_incoming": 20.0,
+    "max_wait_time": 3000.0,
+    "max_empty_spot": 10.0,
+    "max_location_id": 3.0,
+    "grade_gap_scale": 0.05
+  },
+  "grpc": {
+    "port": 50051,
+    "max_workers": 1
+  },
+  "ppo": {
+    "n_steps": 1024,
+    "batch_size": 64,
+    "n_epochs": 10,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "learning_rate": 0.0003,
+    "ent_coef": 0.01,
+    "verbose": 1,
+    "print_update_stats": true
+  },
+  "callback": {
+    "step_print_freq": 1000
+  },
+  "inference": {
+    "deterministic": true,
+    "stats_print_freq": 50,
+    "verbose_obs_freq": 10,
+    "default_action": 0
+  }
+}

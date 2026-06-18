@@ -62,13 +62,3 @@ task copyDeps(type: Copy) {
     from configurations.runtimeClasspath
     into 'libs'
 }
-// 将这段代码添加到 build.gradle 的最下方
-shadowJar {
-    // 这一句极其重要！必须合并 gRPC 的注册文件，否则运行时会报找不到 ChannelProvider
-    mergeServiceFiles()
-    
-    // 核心操作：将极易冲突的 Google 基础库重命名并隔离（Shading）
-    relocate 'com.google.common', 'drl.shaded.com.google.common'
-    relocate 'com.google.protobuf', 'drl.shaded.com.google.protobuf'
-    relocate 'com.google.gson', 'drl.shaded.com.google.gson'
-}
