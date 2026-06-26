@@ -1,6 +1,6 @@
 {
   "training": {
-    "model_name": "ppo_mine_dispatch_v12",
+    "model_name": "ppo_mine_dispatch_v13",
     "total_timesteps": 200000,
     "tensorboard_log": "./ppo_mine_tensorboard/",
     "tb_log_name": "dispatch_run",
